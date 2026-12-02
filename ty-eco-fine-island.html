@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>環保裁處流程島 3D 互動導覽 | 違反廢棄物清理法案件流程及時效</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- TWEEN.js 動畫引擎 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, #cbeafe 0%, #e0f2fe 55%, #bae6fd 100%);
+      user-select: none;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 0;
+      touch-action: none;
+    }
+
+    /* 明亮現代毛玻璃面板 */
+    .glass-light {
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+    }
+
+    /* 3D 浮空島嶼標籤 */
+    .island-badge {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+      will-change: transform, left, top;
+    }
+    .island-badge:hover {
+      transform: translate(-50%, -108%) scale(1.06);
+      z-index: 30;
+    }
+    .island-badge:active {
+      transform: translate(-50%, -96%) scale(0.95);
+    }
+
+    /* 官方原圖三大時效虛線框樣式 */
+    .border-dashed-yellow {
+      border: 2.5px dashed #d97706;
+      box-shadow: 0 4px 20px rgba(217, 119, 6, 0.15);
+      background-color: #fffbeb;
+    }
+    .border-dashed-blue {
+      border: 2.5px dashed #0284c7;
+      box-shadow: 0 4px 20px rgba(2, 132, 199, 0.15);
+      background-color: #f0f9ff;
+    }
+    .border-dashed-pink {
+      border: 2.5px dashed #db2777;
+      box-shadow: 0 4px 20px rgba(219, 39, 119, 0.15);
+      background-color: #fdf2f8;
+    }
+
+    /* 戳戳互動漂浮氣泡動畫 */
+    @keyframes pokeBubbleFloat {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 0) scale(0.6);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -18px) scale(1.08);
+      }
+      80% {
+        opacity: 1;
+        transform: translate(-50%, -44px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -62px) scale(0.92);
+      }
+    }
+    .poke-bubble {
+      position: absolute;
+      pointer-events: none;
+      z-index: 25;
+      white-space: nowrap;
+      animation: pokeBubbleFloat 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 捲動條美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.7);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.7);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.9);
+    }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- 3D 畫布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D 浮空標籤螢幕投影圖層 -->
+  <div id="floating-badges-container" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+  <!-- 戳戳互動漂浮文字與表情特效圖層 -->
+  <div id="poke-effects-container" class="absolute inset-0 pointer-events-none overflow-hidden z-20"></div>
+
+  <!-- ==================== 頂部 HUD 狀態列 (明亮陽光風格) ==================== -->
+  <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-6 sm:right-6 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- 左側標題徽章 -->
+    <div onclick="resetCameraView()" class="pointer-events-auto cursor-pointer glass-light px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-lg flex items-center space-x-3 hover:scale-[1.02] transition">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-md shrink-0">
+        <i data-lucide="leaf" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="flex items-center space-x-2">
+          <h1 class="font-black text-base sm:text-lg tracking-tight text-slate-900">環保裁處流程島</h1>
+          <span class="hidden md:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+            廢棄物清理法 3D 導覽
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-500 font-medium hidden sm:block">
+          違反廢棄物清理法案件辦理流程及時效 • 互動政策島
+        </p>
+      </div>
+    </div>
+
+    <!-- 右側功能工具列 -->
+    <div class="pointer-events-auto flex items-center space-x-1.5 sm:space-x-2">
+      <button onclick="openModal('flowchart-modal')" class="glass-light px-3 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+        <i data-lucide="git-merge" class="w-4 h-4 text-sky-600"></i>
+        <span>完整時效流程圖</span>
+      </button>
+
+      <button onclick="openModal('doc-guide-modal')" class="glass-light px-3 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+        <i data-lucide="file-search" class="w-4 h-4 text-amber-600"></i>
+        <span class="hidden sm:inline">收到公文判別</span>
+        <span class="sm:hidden">公文判別</span>
+      </button>
+
+      <button onclick="openModal('calc-modal')" class="glass-light px-3 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+        <i data-lucide="calculator" class="w-4 h-4 text-emerald-600"></i>
+        <span class="hidden sm:inline">罰鍰與講習試算</span>
+        <span class="sm:hidden">試算</span>
+      </button>
+
+      <button id="sound-toggle-btn" onclick="toggleAmbientSound()" title="海浪微風與互動音效" class="glass-light p-2 rounded-xl shadow-md text-slate-600 hover:text-slate-900 hover:bg-white transition">
+        <i id="sound-icon" data-lucide="volume-x" class="w-4 h-4"></i>
+      </button>
+
+      <button onclick="resetCameraView()" title="重置鳥瞰全島視角" class="glass-light p-2 rounded-xl shadow-md text-slate-600 hover:text-slate-900 hover:bg-white transition">
+        <i data-lucide="compass" class="w-4 h-4 text-cyan-600"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 視角與互動提示 ==================== -->
+  <div class="fixed bottom-20 lg:bottom-6 left-4 lg:left-6 z-10 hidden sm:flex items-center space-x-2 text-[11px] text-slate-700 font-bold pointer-events-none glass-light px-3 py-1.5 rounded-xl shadow-sm">
+    <span>👆 輕戳島嶼開啟攻略 • 手指滑動跟隨視差 • 拖曳旋轉 / 縮放</span>
+  </div>
+
+  <!-- ==================== 底部七大島嶼快速跳轉列 ==================== -->
+  <div class="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 z-20 flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+    <button onclick="focusIsland('evidence')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span>
+      <span>1.採證立案</span>
+    </button>
+    <button onclick="focusIsland('defense')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+      <span>2.7日陳述</span>
+    </button>
+    <button onclick="focusIsland('decision')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+      <span>3.開立裁處書</span>
+    </button>
+    <button onclick="focusIsland('appeal')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-blue-700"></span>
+      <span>4.30日訴願</span>
+    </button>
+    <button onclick="focusIsland('litigation')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-pink-700"></span>
+      <span>5.行政訴訟</span>
+    </button>
+    <button onclick="focusIsland('revocation')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-teal-700"></span>
+      <span>6.撤銷平反</span>
+    </button>
+    <button onclick="focusIsland('payment')" class="shrink-0 glass-light px-2.5 py-2 rounded-xl shadow-md text-xs font-bold text-slate-800 hover:bg-white flex items-center space-x-1.5 transition">
+      <span class="w-2.5 h-2.5 rounded-full bg-orange-700"></span>
+      <span>7.繳款結案</span>
+    </button>
+  </div>
+
+  <!-- ==================== 輕戳島嶼時浮現的「精簡速覽小卡」 ==================== -->
+  <div id="poke-mini-card" class="fixed bottom-20 right-4 sm:right-6 z-20 w-[calc(100vw-2rem)] sm:w-80 glass-light rounded-2xl p-3.5 shadow-xl border border-slate-200/90 transform translate-y-6 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center space-x-2">
+        <span id="poke-card-dot" class="w-3 h-3 rounded-full shrink-0"></span>
+        <div>
+          <div class="flex items-center space-x-1.5">
+            <h4 id="poke-card-title" class="text-sm font-black text-slate-900">採證立案島</h4>
+            <span id="poke-card-time" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-bold">採證階段</span>
+          </div>
+          <p id="poke-card-sub" class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">違規錄影截圖與車籍資料建檔</p>
+        </div>
+      </div>
+      <button onclick="hidePokeMiniCard()" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+    <div class="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center justify-between">
+      <span class="text-[10px] text-slate-400 font-medium">繼續戳其他島嶼或查看完整法規</span>
+      <button id="poke-card-btn" onclick="openCurrentPokedDrawer()" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition shadow-sm">
+        展開完整攻略 ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 側邊抽屜攻略面板 (明亮白底毛玻璃) ==================== -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="fixed inset-0 bg-slate-900/30 backdrop-blur-[2px] z-40 hidden opacity-0 transition-opacity duration-300"></div>
+  <aside id="detail-drawer" class="fixed top-0 right-0 h-full w-full max-w-lg glass-light z-50 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col overflow-hidden">
+    <!-- 抽屜頂部 -->
+    <div class="p-5 sm:p-6 border-b border-slate-200/80 flex items-start justify-between bg-white/70">
+      <div>
+        <div class="flex items-center space-x-2">
+          <span id="drawer-time-badge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+            法定時效：7 日內
+          </span>
+          <span id="drawer-eng-title" class="text-xs font-mono text-slate-400 uppercase">DEFENSE ISLAND</span>
+        </div>
+        <h2 id="drawer-title" class="text-2xl font-black text-slate-900 mt-1">7日陳述意見島</h2>
+        <p id="drawer-subtitle" class="text-xs text-slate-600 font-medium mt-0.5">黃色時效虛線框 • 文到七日內提出異議陳述</p>
+      </div>
+      <button onclick="closeDrawer()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- 抽屜捲動內容區 -->
+    <div id="drawer-content" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+      <!-- 動態填入 -->
+    </div>
+
+    <!-- 抽屜底部操作 -->
+    <div class="p-4 border-t border-slate-200/80 bg-white/80 flex items-center justify-between gap-2">
+      <button onclick="closeDrawer(); openModal('calc-modal');" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow transition text-center">
+        前往廢清法罰鍰試算機
+      </button>
+      <button onclick="closeDrawer(); openModal('flowchart-modal');" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+        對照完整流程圖
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== 彈窗 1：完整時效流程圖對照 (原圖三大虛線框重現) ==================== -->
+  <div id="flowchart-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-900/40 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-4 sm:p-6 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <span class="text-xs font-bold text-sky-600">官方標準作業程序對照</span>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900">違反廢棄物清理法案件辦理流程及時效</h3>
+        </div>
+        <button onclick="closeModal('flowchart-modal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs">
+        <!-- 圖例說明 (黃、藍、粉三色虛線) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="border-dashed-yellow rounded-xl p-2.5 flex items-center space-x-2">
+            <span class="w-3 h-3 rounded-full bg-amber-500 shrink-0"></span>
+            <span class="font-bold text-amber-900">黃色虛線框：陳述所需時間約 7 天</span>
+          </div>
+          <div class="border-dashed-blue rounded-xl p-2.5 flex items-center space-x-2">
+            <span class="w-3 h-3 rounded-full bg-sky-500 shrink-0"></span>
+            <span class="font-bold text-sky-900">天藍虛線框：訴願所需時間約 30 天</span>
+          </div>
+          <div class="border-dashed-pink rounded-xl p-2.5 flex items-center space-x-2">
+            <span class="w-3 h-3 rounded-full bg-pink-600 shrink-0"></span>
+            <span class="font-bold text-pink-900">洋紅虛線框：訴訟約 30 至 60 天不等</span>
+          </div>
+        </div>
+
+        <!-- 上半段：階段一與階段二 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 階段一 -->
+          <div class="rounded-2xl border-2 border-emerald-600 bg-emerald-50/60 p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-sm text-emerald-900">① 採證建檔與通知送達</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">立案階段</span>
+            </div>
+            <div class="space-y-1.5 text-slate-700 font-medium">
+              <div class="bg-white p-2 rounded-lg border border-emerald-200">1. 違規影片截圖建檔錄案</div>
+              <div class="text-center text-emerald-600 font-bold">⬇</div>
+              <div class="bg-white p-2 rounded-lg border border-emerald-200">2. 違規義務人資料、車籍資料彙整 <span class="text-rose-600 text-[10px] font-bold">(*依個資法規定使用)</span></div>
+              <div class="text-center text-emerald-600 font-bold">⬇</div>
+              <div class="bg-white p-2 rounded-lg border border-emerald-200">3. 備相關資料開立「陳述意見函」予違規義務人</div>
+            </div>
+          </div>
+
+          <!-- 階段二：黃框 7 天 -->
+          <div class="rounded-2xl border-dashed-yellow p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-sm text-amber-900">② 陳述意見程序（約 7 天）</span>
+              <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-bold">文到 7 日內</span>
+            </div>
+            <div class="space-y-1.5 text-slate-700 font-medium">
+              <div class="bg-white p-2 rounded-lg border border-amber-300">違規義務人收陳述意見審閱 ➔ <strong>需文到七日內提出陳述</strong></div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="bg-emerald-100 border border-emerald-400 p-2 rounded-lg text-emerald-900">
+                  <div class="font-black">✔ 陳述有理由（綠線）</div>
+                  <div class="text-[11px] mt-0.5">➔ <strong>撤銷免罰</strong></div>
+                </div>
+                <div class="bg-rose-100 border border-rose-400 p-2 rounded-lg text-rose-900">
+                  <div class="font-black">✘ 陳述無理由 / 未提陳述</div>
+                  <div class="text-[11px] mt-0.5">➔ <strong>違規事實成立，開立裁處書</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 正中央關鍵中樞里程碑：③ 已開立裁處書 -->
+        <div class="rounded-2xl border-2 border-red-500 bg-red-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
+          <div class="flex items-center space-x-2.5">
+            <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-black text-xs shrink-0">③ 關鍵中樞</span>
+            <div>
+              <div class="font-black text-sm text-red-950">違規事實成立 ➔ 開立裁處書（附繳款單與救濟教示）</div>
+              <div class="text-[11px] text-red-800">承接「陳述無理由」或「未提陳述」，分流前往【無異議繳款】或【文到 30 日內提訴願】</div>
+            </div>
+          </div>
+          <button onclick="closeModal('flowchart-modal'); focusIsland('decision');" class="shrink-0 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition">
+            前往開立裁處書島 ➔
+          </button>
+        </div>
+
+        <!-- 下半段：階段四與階段五 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 階段四：藍框 30 天 -->
+          <div class="rounded-2xl border-dashed-blue p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-sm text-sky-900">④ 行政訴願程序（約 30 天）</span>
+              <span class="px-2 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">文到 30 日內</span>
+            </div>
+            <div class="space-y-1.5 text-slate-700 font-medium">
+              <div class="bg-white p-2 rounded-lg border border-sky-300">收到<strong>已開立裁處書</strong> ➔ 裁處無異議（直接<strong>繳款</strong>）或 <strong>文到三十日內提出訴願</strong></div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="bg-emerald-100 border border-emerald-400 p-2 rounded-lg text-emerald-900">
+                  <div class="font-black">✔ 訴願有理由（綠線）</div>
+                  <div class="text-[11px] mt-0.5">➔ <strong>撤銷原處分</strong></div>
+                </div>
+                <div class="bg-rose-100 border border-rose-400 p-2 rounded-lg text-rose-900">
+                  <div class="font-black">✘ 訴願無理由（紅線）</div>
+                  <div class="text-[11px] mt-0.5">➔ <strong>繳款</strong> 或 對訴願結果不服</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 階段五：粉紅框 30~60 天 -->
+          <div class="rounded-2xl border-dashed-pink p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-sm text-pink-900">⑤ 行政訴訟程序（30 至 60 天不等）</span>
+              <span class="px-2 py-0.5 rounded bg-pink-600 text-white text-[10px] font-bold">法院審理</span>
+            </div>
+            <div class="space-y-1.5 text-slate-700 font-medium">
+              <div class="bg-white p-2 rounded-lg border border-pink-300">訴願結果不服 ➔ 向管轄行政法院<strong>提出行政訴訟</strong></div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="bg-emerald-100 border border-emerald-400 p-2 rounded-lg text-emerald-900">
+                  <div class="font-black">✔ 訴訟有理由（綠線）</div>
+                  <div class="text-[11px] mt-0.5">➔ <strong>撤銷原裁處</strong></div>
+                </div>
+                <div class="bg-rose-100 border border-rose-400 p-2 rounded-lg text-rose-900">
+                  <div class="font-black">✘ 訴訟無理由（紅線）</div>
+                  <div class="text-[11px] mt-0.5">➔ <strong>駁回 ➔ 繳款結案</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：收到公文判別嚮導 ==================== -->
+  <div id="doc-guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-900/40 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-amber-50/70">
+        <div>
+          <span class="text-xs font-bold text-amber-700">一秒看懂公文屬性與黃金期限</span>
+          <h3 class="text-lg font-black text-slate-900">我收到的環保局信件是哪一種？</h3>
+        </div>
+        <button onclick="closeModal('doc-guide-modal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3.5 text-xs">
+        <div class="p-4 rounded-2xl border-2 border-amber-400 bg-amber-50/50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-sm text-amber-900">📄 類型 A：違反廢棄物清理法「陳述意見通知書」</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-600 text-white font-bold text-[10px]">還沒開立裁處書！</span>
+          </div>
+          <p class="text-slate-700 leading-relaxed">
+            <strong>特徵：</strong>信中還沒有繳費條碼，而是請您針對採證照片說明違規原因或實際行為人。<br>
+            <strong>黃金期限：</strong><strong>文到 7 日內</strong>提出陳述（可線上、郵寄或親送）。若車子借人開、或照片車牌誤植，此時提出最容易直接撤銷！
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl border-2 border-red-400 bg-red-50/50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-sm text-red-900">📜 類型 B：環保局正式「裁處書」（已開立裁處書）</span>
+            <span class="px-2 py-0.5 rounded-full bg-red-600 text-white font-bold text-[10px]">正式行政處分</span>
+          </div>
+          <p class="text-slate-700 leading-relaxed">
+            <strong>特徵：</strong>逾期未陳述或陳述無理由後寄發，載明裁罰金額（如 NT$ 1,200 ~ 6,000）及繳款期限。<br>
+            <strong>黃金期限：</strong>無異議請於期限內繳款；若有不服，須於<strong>文到 30 日內</strong>繕具訴願書經由原處分機關向市政府提起訴願。
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl border-2 border-pink-400 bg-pink-50/50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-sm text-pink-900">⚖️ 類型 C：市政府「訴願決定書」</span>
+            <span class="px-2 py-0.5 rounded-full bg-pink-600 text-white font-bold text-[10px]">訴願結果出爐</span>
+          </div>
+          <p class="text-slate-700 leading-relaxed">
+            <strong>特徵：</strong>主文寫「原處分撤銷」即平反成功免罰；若寫「訴願駁回」則維持原罰鍰。<br>
+            <strong>黃金期限：</strong>對訴願駁回仍不服者，得於決定書送達之次日起<strong>2 個月內</strong>（程序約 30~60 天不等）向管轄行政法院提起行政訴訟。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 3：廢清法罰鍰與講習試算機 (1,200~6,000元不等) ==================== -->
+  <div id="calc-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-900/40 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-emerald-50/70">
+        <div>
+          <span class="text-xs font-bold text-emerald-700">廢棄物清理法第 27 條、第 50 條裁罰基準</span>
+          <h3 class="text-lg font-black text-slate-900">環保違規罰鍰與環境教育講習試算</h3>
+        </div>
+        <button onclick="closeModal('calc-modal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <!-- 1. 違規項目選擇 -->
+        <div>
+          <label class="block font-bold text-slate-700 mb-1.5">1. 選擇環保違規行為樣態：</label>
+          <select id="calc-violation" onchange="onViolationChange()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="cigarette">亂丟菸蒂（第1次 3,600 / 第2次 4,800 / 第3次起 6,000 元）</option>
+            <option value="betel_nut">亂吐檳榔汁渣（第1次 1,200 / 第2次 2,400 / 第3次起 3,600 元）</option>
+            <option value="trash_bag">隨地拋棄家庭垃圾包（第1次 3,600 元 / 第2次起 6,000 元）</option>
+            <option value="ad_sticker">違規張貼 / 噴漆房地產小廣告</option>
+            <option value="dog_poop">遛狗未隨手清理排泄物</option>
+            <option value="waste_ditch">污染水溝、傾倒油污泥漿</option>
+            <option value="industrial">事業廢棄物一般貯存 / 清運瑕疵</option>
+          </select>
+        </div>
+
+        <!-- 2. 違規累犯次數 -->
+        <div>
+          <label class="block font-bold text-slate-700 mb-1.5">2. 違規次數（一年內累犯加重階梯）：</label>
+          <div class="grid grid-cols-3 gap-2" id="calc-times-group">
+            <button type="button" onclick="setCalcTimes('first')" data-t="first" class="calc-t-btn py-2 px-3 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-600 text-white shadow-sm">首次違規</button>
+            <button type="button" onclick="setCalcTimes('second')" data-t="second" class="calc-t-btn py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100">第 2 次違規</button>
+            <button type="button" onclick="setCalcTimes('third')" data-t="third" class="calc-t-btn py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100">第 3 次以上</button>
+          </div>
+        </div>
+
+        <!-- 3. 實際違規情節與污染程度微調滑桿 (1,200 ~ 6,000 元不等) -->
+        <div id="calc-severity-box" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 transition-opacity">
+          <div class="flex items-center justify-between">
+            <label for="calc-severity" class="font-bold text-slate-700">3. 實際違規情節與污染程度調整：</label>
+            <span id="calc-severity-label" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">輕微初犯 (最低基準)</span>
+          </div>
+          <input type="range" id="calc-severity" min="1" max="5" step="1" value="1" oninput="runCalculator()" class="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 rounded-lg">
+          <div class="flex justify-between text-[10px] text-slate-400 font-mono">
+            <span>輕微初犯 ($1,200)</span>
+            <span>中度污染 ($3,600)</span>
+            <span>嚴重頂格 ($6,000)</span>
+          </div>
+        </div>
+
+        <!-- 4. 特定加重勾選 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label id="calc-aggravate-label" class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer transition-opacity">
+            <input type="checkbox" id="calc-aggravate" onchange="runCalculator()" class="rounded accent-emerald-600 w-4 h-4">
+            <span class="text-slate-700 font-medium">環保專案熱區 / 污染擴大加重</span>
+          </label>
+          <label class="flex items-center space-x-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="calc-spit" onchange="runCalculator()" class="rounded accent-emerald-600 w-4 h-4">
+            <span class="text-slate-700 font-medium">吐檳榔汁渣（強制 4 小時戒檳講習）</span>
+          </label>
+        </div>
+
+        <!-- 5. 試算結果區 -->
+        <div class="p-4 rounded-2xl border border-emerald-300 bg-emerald-50/60 space-y-3">
+          <div class="flex items-center justify-between text-[11px] text-emerald-800 bg-emerald-100/90 px-3 py-1.5 rounded-xl border border-emerald-200 font-bold">
+            <span>📌 適用裁罰基準：</span>
+            <span id="calc-res-range">固定階梯裁罰：第 1 次 3,600 ／ 第 2 次 4,800 ／ 第 3 次以上 6,000 元</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs text-slate-600 font-medium">依目前情節預估裁罰金額：</span>
+            <div class="flex items-baseline space-x-1">
+              <span id="calc-res-price" class="text-3xl font-black text-emerald-700 font-mono">NT$ 3,600</span>
+              <span class="text-xs text-slate-500 font-bold">元整</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs bg-white p-2.5 rounded-xl border border-emerald-200 shadow-sm">
+            <span class="text-slate-600 font-medium">附帶講習 / 特別處分：</span>
+            <span id="calc-res-edu" class="font-bold text-amber-800 px-2.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-right">
+              初次違規免講習（第 1 次 3,600 元、第 2 次 4,800 元、第 3 次以上 6,000 元）。
+            </span>
+          </div>
+          <div id="calc-res-lawdesc" class="text-[11px] text-emerald-900 bg-white/80 p-2.5 rounded-xl border border-emerald-200 leading-relaxed font-medium">
+            依據《廢棄物清理法 第27條第1款、第50條（亂丟菸蒂專案裁罰基準）》規定裁定。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 頁尾免責聲明條 ==================== -->
+  <div class="fixed bottom-0.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden lg:block">
+    <span class="text-[10px] text-slate-600/80 bg-white/60 backdrop-blur px-2.5 py-0.5 rounded-full">
+      民間法規科普互動導覽 • 具體處分與救濟期限請以環保局正式送達之公文書為準
+    </span>
+  </div>
+
+  <script>
+    // ====================================================
+    // 1. 七大環保裁處流程島完整資料庫 (對照官方流程圖，每座島皆完整串接【開立裁處書】)
+    // ====================================================
+    const ISLAND_ORDER = ['evidence', 'defense', 'decision', 'appeal', 'litigation', 'revocation', 'payment'];
+
+    const ISLAND_DATA = {
+      evidence: {
+        id: 'evidence',
+        shortName: '1.採證立案',
+        title: '1.採證立案島 Evidence',
+        eng: 'EVIDENCE & FILING',
+        timebox: '立案建檔階段',
+        subtitle: '違規影片截圖建檔錄案 ➔ 車籍個資彙整 ➔ 開立陳述意見函',
+        color: '#047857',
+        themeHex: 0x047857,
+        position: { x: -32, z: -14 },
+        cameraPos: { x: -32, y: 26, z: 12 },
+        cameraTarget: { x: -32, y: 1, z: -14 },
+        pokePhrases: ['📸 AI 科技執法採證中！', '🔍 違規錄影截圖建檔', '📁 依個資法調閱車籍'],
+        summary: '環保局透過路口 AI 科技執法攝影機、移動式縮時攝影或民眾行車記錄器檢舉，完成違規畫面截圖建檔，並依個資法規定調閱車籍資料，寄發「陳述意見通知書」；若未提出有效陳述，後續將進入【開立裁處書】程序。',
+        steps: [
+          { title: '違規影片截圖建檔錄案', desc: '稽查人員審核動態錄影檔，擷取清晰車牌與拋棄煙蒂/垃圾瞬間之連續畫面建檔。' },
+          { title: '違規義務人與車籍資料彙整', desc: '向公路監理機關查詢車主資料（嚴格遵循《個人資料保護法》規定限於公務裁罰使用）。' },
+          { title: '開立「陳述意見函」寄發', desc: '正式開立陳述意見通知書，以雙掛號郵寄至車主戶籍地或通訊地址。' },
+          { title: '後續銜接：進入【開立裁處書】', desc: '若義務人無異議未提陳述或陳述無理由，違規事實即告成立並正式【開立裁處書】。', linkIsland: 'decision', linkLabel: '查看「3.開立裁處書」階段 ➔' }
+        ],
+        tips: '此時尚未開立裁處書！收到陳述意見書代表您有「事先說明」與「歸責實際行為人」的黃金機會。'
+      },
+      defense: {
+        id: 'defense',
+        shortName: '2.7日陳述',
+        title: '2.7日陳述意見島 Defense',
+        eng: '7-DAY DEFENSE WINDOW',
+        timebox: '黃色虛線框：約 7 天',
+        subtitle: '違規義務人審閱 ➔ 需文到七日內提出異議陳述',
+        color: '#b45309',
+        themeHex: 0xb45309,
+        position: { x: -18, z: 12 },
+        cameraPos: { x: -18, y: 26, z: 38 },
+        cameraTarget: { x: -18, y: 1, z: 12 },
+        pokePhrases: ['⏰ 黃金 7 日內提出陳述！', '✉️ 線上或書面說明事由', '🔄 車借友人可辦歸責'],
+        summary: '對應流程圖【黃色虛線框：陳述所需時間約七天】。收到陳述意見通知書後，義務人有 7 天時間檢視採證照片並提出書面或線上意見陳述，決定案件走向「撤銷免罰」或「開立裁處書」。',
+        steps: [
+          { title: '文到 7 日內提出陳述', desc: '可透過環保局線上陳述意見系統、郵寄或親臨櫃台遞交陳述書及佐證資料。' },
+          { title: '分支 A：陳述有理由（綠線 ➔ 撤銷平反）', desc: '如車牌誤判、車輛已遭竊/報廢、或舉證實際亂丟者為後座乘客並完成歸責，案件直接撤銷免罰！', linkIsland: 'revocation', linkLabel: '查看「6.撤銷平反」 ➔' },
+          { title: '分支 B：陳述無理由 / 未提陳述 ➔ 【開立裁處書】', desc: '逾期未陳述或理由不採納，環保局即認定違規事實成立，正式【開立裁處書】並寄發繳費單。', linkIsland: 'decision', linkLabel: '前往「3.開立裁處書」 ➔' }
+        ],
+        tips: '若行為人是同車乘客或借車友人，務必在 7 日內提供對方姓名、身分證字號及聯絡地址辦理「實際行為人歸責」，避免進入開立裁處書階段。'
+      },
+      decision: {
+        id: 'decision',
+        shortName: '3.開立裁處書',
+        title: '3.已開立裁處書島 Decision',
+        eng: 'PENALTY ORDER ISSUED',
+        timebox: '正式行政處分書',
+        subtitle: '違規事實成立，開立裁處書 ➔ 分流「無異議繳款」或「30日內提訴願」',
+        color: '#dc2626',
+        themeHex: 0xdc2626,
+        position: { x: 1, z: 3 },
+        cameraPos: { x: 1, y: 26, z: 29 },
+        cameraTarget: { x: 1, y: 1, z: 3 },
+        pokePhrases: ['📜 咚！正式開立裁處書', '⚖️ 違規事實成立處分', '🔀 選擇繳款或 30 日訴願'],
+        summary: '承接「陳述無理由」或「無異議未提陳述」之結果，環保局正式認定違規事實成立並寄發《違反廢棄物清理法裁處書》（內附繳費單與救濟教示條款）。',
+        steps: [
+          { title: '違規事實成立，正式【開立裁處書】', desc: '核定裁罰金額（NT$ 1,200～6,000 元不等，依實際違規情況調整）及是否須接受環境教育/戒檳講習。' },
+          { title: '分流一：裁處無異議 ➔ 前往繳款結案', desc: '對裁處內容無異議者，直接持裁處書條碼至超商、銀行或線上完成繳款即結案。', linkIsland: 'payment', linkLabel: '前往「7.繳款結案」 ➔' },
+          { title: '分流二：對裁處有異議 ➔ 文到 30 日內提出訴願', desc: '若不服裁處處分，須於裁處書送達之次日起 30 日內，向環保局遞交訴願書轉呈市政府審議。', linkIsland: 'appeal', linkLabel: '前往「4.30日訴願」 ➔' }
+        ],
+        tips: '收到正式裁處書後，請務必看清右上角的「送達日期」與「繳款/訴願截止日」，超過 30 日未提訴願即告處分確定！'
+      },
+      appeal: {
+        id: 'appeal',
+        shortName: '4.30日訴願',
+        title: '4.30日裁處訴願島 Appeal',
+        eng: '30-DAY APPEAL STAGE',
+        timebox: '天藍虛線框：約 30 天',
+        subtitle: '不服已開立裁處書 ➔ 需文到三十日內提出訴願審議',
+        color: '#1d4ed8',
+        themeHex: 0x1d4ed8,
+        position: { x: 18, z: -12 },
+        cameraPos: { x: 18, y: 26, z: 14 },
+        cameraTarget: { x: 18, y: 1, z: -12 },
+        pokePhrases: ['🏛️ 文到 30 日內提訴願！', '🆓 訴願審議免收裁判費', '📋 附裁處書影本與新事證'],
+        summary: '對應流程圖【天藍色虛線框：訴願所需時間約三十天】。針對已【開立裁處書】之處分提出行政訴願，由直轄市/縣市政府訴願審議委員會進行合法性與妥當性審查。',
+        steps: [
+          { title: '針對【開立裁處書】於文到 30 日內提出訴願', desc: '繕具訴願書並檢附「已開立裁處書」影本與新事證，經由原處分機關（環保局）轉呈市政府訴願審議委員會。', linkIsland: 'decision', linkLabel: '回顧「3.開立裁處書」 ➔' },
+          { title: '分支 A：訴願有理由（綠線 ➔ 撤銷原裁處書）', desc: '訴願委員會撤銷原裁處處分，案件移往「撤銷平反港灣」免罰結案。', linkIsland: 'revocation', linkLabel: '前往「6.撤銷平反」 ➔' },
+          { title: '分支 B：訴願無理由（紅線 ➔ 繳款或不服提訴訟）', desc: '訴願遭駁回者，可依原裁處書繳款結案，或對訴願結果不服進一步提起行政訴訟。', linkIsland: 'litigation', linkLabel: '前往「5.行政訴訟」 ➔' }
+        ],
+        tips: '訴願免收任何裁判費！但務必把握裁處書送達次日起算 30 日內之法定不變期間，逾期訴願委員會將直接為「不受理」決定。'
+      },
+      litigation: {
+        id: 'litigation',
+        shortName: '5.行政訴訟',
+        title: '5.行政訴訟島 Litigation',
+        eng: '30-60 DAY LITIGATION',
+        timebox: '洋紅虛線框：30~60 天',
+        subtitle: '訴願結果不服 ➔ 提出行政訴訟（審理約 30 至 60 天不等）',
+        color: '#9d174d',
+        themeHex: 0x9d174d,
+        position: { x: 32, z: 12 },
+        cameraPos: { x: 32, y: 26, z: 38 },
+        cameraTarget: { x: 32, y: 1, z: 12 },
+        pokePhrases: ['⚖️ 行政法院獨立審判！', '⏳ 程序約 30 至 60 天不等', '🛡️ 司法救濟最終防線'],
+        summary: '對應流程圖【洋紅色虛線框：訴訟所需時間約三十至六十天不等】。若對市政府訴願駁回結果仍不服，可針對原【開立裁處書】及訴願決定向管轄地方法院行政訴訟庭提起訴訟。',
+        steps: [
+          { title: '針對原【開立裁處書】及訴願決定提起行政訴訟', desc: '於訴願決定書送達次日起 2 個月內，檢附原裁處書、訴願決定書及證據向法院遞狀起訴。', linkIsland: 'decision', linkLabel: '回顧「3.開立裁處書」 ➔' },
+          { title: '分支 A：訴訟有理由（綠線 ➔ 撤銷原裁處書）', desc: '法院判決撤銷訴願決定及原裁處處分，民眾平反成功，免繳罰鍰。', linkIsland: 'revocation', linkLabel: '前往「6.撤銷平反」 ➔' },
+          { title: '分支 B：訴訟無理由（紅線 ➔ 駁回依裁處書繳款）', desc: '法院判決駁回原告之訴，處分確定，須依裁處書繳納罰鍰結案。', linkIsland: 'payment', linkLabel: '前往「7.繳款結案」 ➔' }
+        ],
+        tips: '簡易行政訴訟程序通常採書面審理或一次言詞辯論終結，程序期間約 30 至 60 天不等。'
+      },
+      revocation: {
+        id: 'revocation',
+        shortName: '6.撤銷平反',
+        title: '6.撤銷平反港灣 Revocation',
+        eng: 'REVOCATION HARBOR',
+        timebox: '三路平反綠線匯聚',
+        subtitle: '陳述有理由 / 訴願有理由 / 訴訟有理由 ➔ 撤銷處分免罰',
+        color: '#0f766e',
+        themeHex: 0x0f766e,
+        position: { x: -4, z: -28 },
+        cameraPos: { x: -4, y: 24, z: -2 },
+        cameraTarget: { x: -4, y: 1, z: -28 },
+        pokePhrases: ['🎉 平反成功！撤銷原處分', '✅ 免繳罰鍰正式銷案', '💰 已預繳者可申請退費'],
+        summary: '流程圖中最上方的綠色勝利終點！無論是在「7日陳述」、「30日訴願」或「行政訴訟」任一階段獲判有理由，案件皆會沿綠色航線匯入此港，正式撤銷舉發或已【開立裁處書】之處分。',
+        steps: [
+          { title: '撤銷舉發或已【開立裁處書】之處分', desc: '若於 7 日陳述階段有理由則免予開立裁處書；若於訴願或訴訟階段有理由，則正式撤銷原裁處書。', linkIsland: 'decision', linkLabel: '對照「3.開立裁處書」 ➔' },
+          { title: '核發撤銷處分通知函', desc: '主管機關正式發文通知原舉發或裁處處分撤銷，系統同步銷案。' },
+          { title: '已預繳罰鍰者辦理退費', desc: '若先前已依裁處書先行繳納罰鍰，可憑撤銷通知書與存摺封面影本申請無息退還全額罰鍰。' }
+        ],
+        tips: '保留好採證時間點的行車記錄器或不在場證明，是啟動綠色平反航線的最強關鍵！'
+      },
+      payment: {
+        id: 'payment',
+        shortName: '7.繳款結案',
+        title: '7.繳款結案島 Payment',
+        eng: 'PAYMENT & CLOSURE',
+        timebox: '罰鍰 1,200~6,000 元',
+        subtitle: '裁處無異議 / 訴願駁回 / 訴訟駁回 ➔ 繳納罰鍰與講習結案',
+        color: '#c2410c',
+        themeHex: 0xc2410c,
+        position: { x: 2, z: 28 },
+        cameraPos: { x: 2, y: 24, z: 54 },
+        cameraTarget: { x: 2, y: 1, z: 28 },
+        pokePhrases: ['🪙 超商/行動支付快速繳款', '🌱 守護環境不再亂丟！', '📚 留意是否須參加講習'],
+        summary: '當環保局【開立裁處書】後處分確定（裁處無異議、訴願無理由或訴訟駁回），義務人須依裁處書期限繳納 NT$ 1,200 至 6,000 元不等之罰鍰（依實際違規情況調整）並完成應受講習。',
+        steps: [
+          { title: '依據【開立裁處書】核定金額辦理繳款', desc: '持裁處書條碼至四大超商（7-11、全家、萊爾富、OK）、銀行郵局臨櫃或使用行動支付繳納。', linkIsland: 'decision', linkLabel: '回顧「3.開立裁處書」 ➔' },
+          { title: '環境教育 / 戒檳講習', desc: '依裁處書附帶處分須上課者（如亂吐檳榔渣強制 4 小時戒檳班），須於指定時間完成講習。' },
+          { title: '逾期未繳移送強制執行', desc: '逾裁處書繳納期限仍不繳納者，將依法移送法務部行政執行署進行扣薪或查扣存款。' }
+        ],
+        tips: '若經濟確有困難無力一次繳清，可於移送執行前檢具證明文件向環保局申請分期繳納。'
+      }
+    };
+
+    // 違規基準試算表資料 (廢清法標準：1,200 ~ 6,000 元不等，依實際違規情況調整)
+    const VIOLATIONS_DATA = {
+      cigarette: {
+        name: '亂丟菸蒂',
+        base: 3600,
+        fixedByTimes: { first: 3600, second: 4800, third: 6000 },
+        rangeText: '固定階梯裁罰：第 1 次 3,600 ／ 第 2 次 4,800 ／ 第 3 次以上 6,000 元',
+        law: '廢棄物清理法 第27條第1款、第50條（亂丟菸蒂專案裁罰基準）',
+        edu: '初次違規免講習（第 1 次 3,600 元、第 2 次 4,800 元、第 3 次以上 6,000 元）。',
+        desc: '隨手拋棄菸蒂至道路、花圃或水溝，依違規次數採三級固定裁罰：第 1 次 3,600 元、第 2 次 4,800 元、第 3 次（含以上）6,000 元。'
+      },
+      betel_nut: {
+        name: '亂吐檳榔汁渣',
+        base: 1200,
+        fixedByTimes: { first: 1200, second: 2400, third: 3600 },
+        rangeText: '固定階梯裁罰：第 1 次 1,200 ／ 第 2 次 2,400 ／ 第 3 次以上 3,600 元',
+        law: '廢棄物清理法 第27條第1款、第50條之1（亂吐檳榔汁渣裁罰基準）',
+        edu: '強制接受戒檳班講習 4 小時（無故不到另處 5,000 元以上罰鍰）！',
+        desc: '隨地吐檳榔汁或檳榔渣，依違規次數裁罰：第 1 次 1,200 元、第 2 次 2,400 元、第 3 次（含以上）3,600 元，並須強制參加 4 小時戒檳班講習。'
+      },
+      trash_bag: {
+        name: '隨地拋棄家庭垃圾包',
+        base: 3600,
+        fixedByTimes: { first: 3600, second: 6000, third: 6000 },
+        rangeText: '固定兩級裁罰：第 1 次 NT$ 3,600 元 ／ 第 2 次以上 NT$ 6,000 元',
+        law: '廢棄物清理法 第27條第1款、第50條（隨地拋棄家庭垃圾包專案裁罰基準）',
+        edu: '免講習（首次違規即罰 3,600 元；第 2 次以上違規一律裁罰 6,000 元）。',
+        desc: '未依規定時間及清運方式隨地拋棄家庭垃圾包，金額僅分兩級：第 1 次違規裁罰 3,600 元，第 2 次起即重罰 6,000 元。'
+      },
+      ad_sticker: {
+        name: '違規張貼 / 噴漆房地產小廣告',
+        base: 1200,
+        law: '廢棄物清理法 第27條第10款、第50條（污染定著物）',
+        edu: '除罰鍰 NT$ 1,200～6,000 元外，得依電信法第8條通知電信業者停話 6 個月以上！',
+        desc: '於電線桿、牆壁、變電箱違規張貼或噴漆廣告物，依張貼數量及污染程度處 1,200 至 6,000 元不等罰鍰，並可處廣告電話停話。'
+      },
+      dog_poop: {
+        name: '遛狗未隨手清理排泄物',
+        base: 1200,
+        law: '廢棄物清理法 第27條第6款、第50條（動物便溺污染環境）',
+        edu: '初次違規免講習（一年內累犯依情節加重裁罰至最高 6,000 元）。',
+        desc: '攜帶寵物外出於道路、公園排便未即時清除，依法處 NT$ 1,200 至 6,000 元不等罰鍰。'
+      },
+      waste_ditch: {
+        name: '污染水溝、傾倒油污泥漿',
+        base: 2400,
+        law: '廢棄物清理法 第27條第2款、第50條（污染水溝或土地）',
+        edu: '限期改善清除；屆期未改善者，按日連續處罰 1,200～6,000 元！',
+        desc: '將餐飲油污、洗車廢水或泥漿排入道路側溝造成堵塞或惡臭，依污染程度裁處 1,200 至 6,000 元不等並命限期清理。'
+      },
+      industrial: {
+        name: '事業廢棄物一般貯存 / 清運瑕疵',
+        base: 6000,
+        law: '廢棄物清理法 第36條、第52條（一般事業廢棄物貯存清運規範）',
+        edu: '若情節重大或涉及有害事業廢棄物，另依第52條/第53條處 6,000 元至 300 萬元以上罰鍰並須環境教育講習！',
+        desc: '事業機構貯存設施未標示或清運聯單瑕疵，一般輕微違規自 6,000 元起罰（若屬重大違法則適用更高額罰則）。'
+      }
+    };
+
+    // ====================================================
+    // 2. 互動試算機與抽屜 / 彈窗 UI 控制邏輯
+    // ====================================================
+    let calcTimes = 'first';
+    let currentPokedIslandId = 'evidence';
+
+    function setCalcTimes(t) {
+      calcTimes = t;
+      document.querySelectorAll('.calc-t-btn').forEach((btn) => {
+        if (btn.dataset.t === t) {
+          btn.className = 'calc-t-btn py-2 px-3 rounded-xl text-xs font-bold border border-emerald-500 bg-emerald-600 text-white shadow-sm';
+        } else {
+          btn.className = 'calc-t-btn py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100';
+        }
+      });
+      runCalculator();
+    }
+
+    function onViolationChange() {
+      const vioKey = document.getElementById('calc-violation').value;
+      const spitCheckbox = document.getElementById('calc-spit');
+      if (spitCheckbox) {
+        spitCheckbox.checked = (vioKey === 'betel_nut');
+      }
+      runCalculator();
+    }
+
+    function runCalculator() {
+      const vioKey = document.getElementById('calc-violation').value;
+      const vData = VIOLATIONS_DATA[vioKey] || VIOLATIONS_DATA['cigarette'];
+      const severityEl = document.getElementById('calc-severity');
+      const severityBox = document.getElementById('calc-severity-box');
+      const aggravateEl = document.getElementById('calc-aggravate');
+      const aggravateLabel = document.getElementById('calc-aggravate-label');
+      const sevLabelEl = document.getElementById('calc-severity-label');
+      const rangeEl = document.getElementById('calc-res-range');
+
+      let total = 1200;
+
+      if (vData.fixedByTimes) {
+        total = vData.fixedByTimes[calcTimes] || vData.base;
+        if (severityEl) severityEl.disabled = true;
+        if (severityBox) severityBox.classList.add('opacity-50');
+        if (aggravateEl) {
+          aggravateEl.checked = false;
+          aggravateEl.disabled = true;
+        }
+        if (aggravateLabel) aggravateLabel.classList.add('opacity-50');
+        const timesLabelMap = { first: '第 1 次', second: '第 2 次', third: '第 3 次以上' };
+        if (sevLabelEl) {
+          sevLabelEl.innerText = `固定階梯基準：${timesLabelMap[calcTimes]} NT$ ${total.toLocaleString()} 元`;
+        }
+        if (rangeEl) {
+          rangeEl.innerText = vData.rangeText;
+        }
+        document.getElementById('calc-res-lawdesc').innerText = `依據《${vData.law}》規定裁定。說明：${vData.desc}`;
+      } else {
+        if (severityEl) severityEl.disabled = false;
+        if (severityBox) severityBox.classList.remove('opacity-50');
+        if (aggravateEl) aggravateEl.disabled = false;
+        if (aggravateLabel) aggravateLabel.classList.remove('opacity-50');
+
+        const severity = parseInt(severityEl?.value || '1', 10);
+        const severityNames = {
+          1: '輕微初犯 (最低基準)',
+          2: '一般違規 (略為加重)',
+          3: '中度污染 (明顯影響環境)',
+          4: '嚴重污染 / 熱區重點取締',
+          5: '情節重大 / 累犯頂格裁罰'
+        };
+        if (sevLabelEl) sevLabelEl.innerText = severityNames[severity] || severityNames[1];
+        if (rangeEl) rangeEl.innerText = 'NT$ 1,200 ～ 6,000 元不等（依實際違規情況調整）';
+
+        total = vData.base + (severity - 1) * 1200;
+        if (calcTimes === 'second') total += 1200;
+        if (calcTimes === 'third') total += 2400;
+        if (aggravateEl?.checked) total += 1200;
+
+        total = Math.max(1200, Math.min(6000, total));
+        document.getElementById('calc-res-lawdesc').innerText = `依據《${vData.law}》規定裁定，罰鍰範圍 1,200～6,000 元不等，依實際違規情況調整。說明：${vData.desc}`;
+      }
+
+      let eduText = vData.edu;
+      if (document.getElementById('calc-spit').checked) {
+        eduText = '強制接受戒檳班講習 4 小時（無故不到另處 5,000 元以上罰鍰）！';
+      }
+
+      document.getElementById('calc-res-price').innerText = `NT$ ${total.toLocaleString()}`;
+      document.getElementById('calc-res-edu').innerText = eduText;
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      if (id === 'calc-modal') runCalculator();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showPokeMiniCard(id) {
+      const data = ISLAND_DATA[id];
+      if (!data) return;
+      currentPokedIslandId = id;
+      const card = document.getElementById('poke-mini-card');
+      document.getElementById('poke-card-dot').style.backgroundColor = data.color;
+      document.getElementById('poke-card-title').innerText = data.title;
+      document.getElementById('poke-card-time').innerText = data.timebox;
+      document.getElementById('poke-card-sub').innerText = data.subtitle;
+
+      card.classList.remove('pointer-events-none', 'translate-y-6', 'opacity-0');
+      card.classList.add('pointer-events-auto', 'translate-y-0', 'opacity-100');
+    }
+
+    function hidePokeMiniCard() {
+      const card = document.getElementById('poke-mini-card');
+      card.classList.add('pointer-events-none', 'translate-y-6', 'opacity-0');
+      card.classList.remove('pointer-events-auto', 'translate-y-0', 'opacity-100');
+    }
+
+    function openCurrentPokedDrawer() {
+      openDrawer(currentPokedIslandId);
+    }
+
+    function openDrawer(id) {
+      const data = ISLAND_DATA[id];
+      if (!data) return;
+
+      document.getElementById('drawer-time-badge').innerText = data.timebox;
+      document.getElementById('drawer-time-badge').style.backgroundColor = `${data.color}18`;
+      document.getElementById('drawer-time-badge').style.color = data.color;
+      document.getElementById('drawer-time-badge').style.borderColor = `${data.color}55`;
+      document.getElementById('drawer-eng-title').innerText = data.eng;
+      document.getElementById('drawer-title').innerText = data.title;
+      document.getElementById('drawer-subtitle').innerText = data.subtitle;
+
+      const renderPipelineBtn = (stepId) => {
+        const item = ISLAND_DATA[stepId];
+        const isCurrent = stepId === id;
+        const isDecision = stepId === 'decision';
+        let btnStyle = 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+        if (isCurrent) {
+          btnStyle = 'bg-slate-900 text-white border-slate-900 shadow-sm scale-[1.03]';
+        } else if (isDecision) {
+          btnStyle = 'bg-red-50 text-red-800 border-red-300 hover:bg-red-100 font-black';
+        }
+        return `
+          <button onclick="focusIsland('${stepId}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center space-x-1.5 ${btnStyle}">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${item.color}"></span>
+            <span>${item.shortName}</span>
+          </button>
+        `;
+      };
+
+      const stepsHtml = data.steps.map((s, idx) => `
+        <div class="p-3.5 rounded-2xl bg-white/90 border border-slate-200/90 shadow-sm space-y-1.5">
+          <div class="flex items-center space-x-2">
+            <span class="w-5 h-5 rounded-full text-white text-[11px] font-black flex items-center justify-center shrink-0" style="background-color:${data.color}">
+              ${idx + 1}
+            </span>
+            <h4 class="font-bold text-sm text-slate-900">${s.title}</h4>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed pl-7">${s.desc}</p>
+          ${s.linkIsland ? `
+            <div class="pl-7 pt-1">
+              <button onclick="focusIsland('${s.linkIsland}')" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold transition">
+                ${s.linkLabel}
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+
+      document.getElementById('drawer-content').innerHTML = `
+        <!-- 全案辦理流程總覽：將【3.開立裁處書】置於正中央樞紐層 -->
+        <div class="p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-black text-slate-700">全案辦理流程總覽（點擊切換各階段）</span>
+            <span class="text-[10px] font-bold text-red-600">③ 為裁處中樞</span>
+          </div>
+          <!-- 上層：前段立案與陳述 -->
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
+            ${renderPipelineBtn('evidence')}
+            <span class="text-slate-400 text-xs">➔</span>
+            ${renderPipelineBtn('defense')}
+          </div>
+          <!-- 中央層：【3.開立裁處書】置中樞紐 -->
+          <div class="flex items-center justify-center py-1 px-2 rounded-xl bg-red-50/70 border border-dashed border-red-300">
+            <span class="text-[10px] font-bold text-red-700 mr-2">⬇ 關鍵中樞：</span>
+            ${renderPipelineBtn('decision')}
+            <span class="text-[10px] font-bold text-red-700 ml-2">⬇ 分流</span>
+          </div>
+          <!-- 下層：後段訴願、訴訟、撤銷與結案 -->
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
+            ${renderPipelineBtn('appeal')}
+            ${renderPipelineBtn('litigation')}
+            ${renderPipelineBtn('revocation')}
+            ${renderPipelineBtn('payment')}
+          </div>
+        </div>
+
+        <!-- 領地簡介 -->
+        <div class="p-4 rounded-2xl bg-white/80 border border-slate-200/80 text-xs text-slate-700 leading-relaxed">
+          ${data.summary}
+        </div>
+
+        <!-- 關鍵辦理步驟 -->
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-black text-slate-500 uppercase tracking-wider">本階段關鍵辦理步驟</h3>
+          ${stepsHtml}
+        </div>
+
+        <!-- 實務提醒 -->
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-start space-x-2">
+          <span class="text-base leading-none">💡</span>
+          <div>
+            <strong class="block mb-0.5">實務防坑提醒：</strong>
+            <span class="leading-relaxed">${data.tips}</span>
+          </div>
+        </div>
+      `;
+
+      const backdrop = document.getElementById('drawer-backdrop');
+      const drawer = document.getElementById('detail-drawer');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        drawer.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      const backdrop = document.getElementById('drawer-backdrop');
+      const drawer = document.getElementById('detail-drawer');
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('translate-x-full');
+      setTimeout(() => {
+        backdrop.classList.add('hidden');
+      }, 300);
+    }
+
+    // ====================================================
+    // 3. Web Audio API 海浪微風氛圍音與戳戳啵啵音效
+    // ====================================================
+    let audioCtx = null;
+    let soundEnabled = false;
+
+    function toggleAmbientSound() {
+      const btn = document.getElementById('sound-toggle-btn');
+      const iconEl = document.getElementById('sound-icon');
+
+      if (!soundEnabled) {
+        try {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+          const bufferSize = audioCtx.sampleRate * 2;
+          const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.035;
+            b6 = white * 0.115926;
+          }
+
+          const whiteNoise = audioCtx.createBufferSource();
+          whiteNoise.buffer = noiseBuffer;
+          whiteNoise.loop = true;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 340;
+
+          const lfo = audioCtx.createOscillator();
+          lfo.frequency.value = 0.14;
+          const lfoGain = audioCtx.createGain();
+          lfoGain.gain.value = 180;
+          lfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+          lfo.start();
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.32, audioCtx.currentTime + 1.2);
+
+          whiteNoise.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          whiteNoise.start();
+
+          soundEnabled = true;
+          btn.classList.add('ring-2', 'ring-cyan-500', 'text-cyan-700');
+          iconEl.setAttribute('data-lucide', 'volume-2');
+          if (window.lucide) lucide.createIcons();
+          playPokePopSound(520);
+        } catch (e) {
+          console.warn('AudioContext failed:', e);
+        }
+      } else {
+        if (audioCtx) {
+          try { audioCtx.close(); } catch (_) {}
+          audioCtx = null;
+        }
+        soundEnabled = false;
+        btn.classList.remove('ring-2', 'ring-cyan-500', 'text-cyan-700');
+        iconEl.setAttribute('data-lucide', 'volume-x');
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    function playPokePopSound(baseFreq = 440) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.12);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } catch (_) {}
+    }
+
+    // ====================================================
+    // 4. Three.js 3D 柔和立體浮島世界、動態海洋與戳戳跟隨引擎
+    // ====================================================
+    let scene, camera, renderer, controls, clock;
+    let worldGroup, oceanMesh, pointerRippleMesh;
+    const islandGroups = {};
+    const islandInteractables = [];
+    const propInteractables = [];
+    const animatedProps = {
+      flashLight: null,
+      clockHands: null,
+      stampMesh: null,
+      scalesBeam: null,
+      lighthouseBeam: null,
+      coins: [],
+      travelingOrbs: [],
+      clouds: [],
+      seagulls: [],
+      boats: [],
+      waterRipples: []
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const oceanPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const oceanHitPoint = new THREE.Vector3();
+
+    let targetParallaxX = 0;
+    let targetParallaxZ = 0;
+    let pointerDownPos = { x: 0, y: 0 };
+    let pointerDownTime = 0;
+
+    // 柔和有機島嶼形狀產生器 (非尖銳六角，每座島各自獨特的平滑曲線輪廓)
+    function createOrganicIslandShape(variant, radius) {
+      const shape = new THREE.Shape();
+      const segments = 64;
+      for (let i = 0; i <= segments; i++) {
+        const theta = (i / segments) * Math.PI * 2;
+        let r = radius;
+        if (variant === 'evidence') {
+          // 雙丘柔和橢圓島
+          r = radius * (1.0 + 0.18 * Math.cos(theta * 2) + 0.08 * Math.sin(theta * 3));
+        } else if (variant === 'defense') {
+          // 溫潤沙洲三波島
+          r = radius * (1.0 + 0.16 * Math.sin(theta * 3 + 0.5) + 0.07 * Math.cos(theta * 2));
+        } else if (variant === 'decision') {
+          // 圓潤階梯中樞圓台島
+          r = radius * (1.04 + 0.09 * Math.cos(theta * 4));
+        } else if (variant === 'appeal') {
+          // 月牙海灣柔弧島
+          r = radius * (1.0 + 0.17 * Math.cos(theta - 0.6) + 0.11 * Math.sin(theta * 2));
+        } else if (variant === 'litigation') {
+          // 三葉草丘陵島
+          r = radius * (1.0 + 0.16 * Math.cos(theta * 3 - 0.4));
+        } else if (variant === 'revocation') {
+          // 雙子星珍珠港島
+          r = radius * (1.02 + 0.19 * Math.sin(theta * 2 + 0.8));
+        } else {
+          // 圓潤卵石群島市集
+          r = radius * (1.0 + 0.14 * Math.cos(theta * 3 + 1.2) + 0.08 * Math.sin(theta * 4));
+        }
+        const x = Math.cos(theta) * r;
+        const y = Math.sin(theta) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      return shape;
+    }
+
+    // 為每座島建立柔和倒角基底、玄武岩邊框、白浪環與專屬 3D 建築地標
+    function buildIsland(id, data) {
+      const group = new THREE.Group();
+      group.position.set(data.position.x, 0, data.position.z);
+
+      const baseRadius = id === 'decision' ? 6.4 : 5.8;
+      const topShape = createOrganicIslandShape(id, baseRadius);
+      const rimShape = createOrganicIslandShape(id, baseRadius + 0.35);
+
+      // 1. 深色岩石基底（柔和倒角 Extrude）
+      const rockGeo = new THREE.ExtrudeGeometry(rimShape, {
+        depth: 2.2,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.45,
+        bevelThickness: 0.55
+      });
+      rockGeo.rotateX(Math.PI / 2);
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: 0x292524,
+        roughness: 0.85,
+        metalness: 0.08,
+        flatShading: true
+      });
+      const rockMesh = new THREE.Mesh(rockGeo, rockMat);
+      rockMesh.position.y = 0.35;
+      rockMesh.receiveShadow = true;
+      rockMesh.castShadow = true;
+      rockMesh.userData = { islandId: id };
+      group.add(rockMesh);
+      islandInteractables.push(rockMesh);
+
+      // 2. 高飽和濃郁草地/地表層（柔和倒角）
+      const grassGeo = new THREE.ExtrudeGeometry(topShape, {
+        depth: 0.55,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.35,
+        bevelThickness: 0.35
+      });
+      grassGeo.rotateX(Math.PI / 2);
+      const grassMat = new THREE.MeshStandardMaterial({
+        color: data.themeHex,
+        roughness: 0.65,
+        metalness: 0.05,
+        flatShading: true
+      });
+      const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+      grassMesh.position.y = 1.05;
+      grassMesh.receiveShadow = true;
+      grassMesh.castShadow = true;
+      grassMesh.userData = { islandId: id };
+      group.add(grassMesh);
+      islandInteractables.push(grassMesh);
+
+      // 3. 貼合海岸線的白色浪花泡沫環
+      const foamPts = topShape.getPoints(48).map(p => new THREE.Vector3(p.x * 1.12, 0.08, -p.y * 1.12));
+      const foamCurve = new THREE.CatmullRomCurve3(foamPts, true);
+      const foamGeo = new THREE.TubeGeometry(foamCurve, 48, 0.16, 6, true);
+      const foamMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78
+      });
+      const foamMesh = new THREE.Mesh(foamGeo, foamMat);
+      group.add(foamMesh);
+
+      // 4. 點綴圓潤小礁石與低多邊形樹叢
+      const decorGroup = new THREE.Group();
+      decorGroup.position.y = 1.1;
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + 0.5;
+        const dist = baseRadius * 0.68;
+        const tree = new THREE.Group();
+        tree.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
+
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.2, 0.7, 6),
+          new THREE.MeshStandardMaterial({ color: 0x78350f, flatShading: true })
+        );
+        trunk.position.y = 0.35;
+        tree.add(trunk);
+
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.65, 1),
+          new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6, flatShading: true })
+        );
+        crown.position.y = 0.95;
+        crown.castShadow = true;
+        tree.add(crown);
+        decorGroup.add(tree);
+      }
+      group.add(decorGroup);
+
+      // 5. 各島專屬 3D 主題地標模型
+      const landmarkGroup = new THREE.Group();
+      landmarkGroup.position.y = 1.15;
+
+      if (id === 'evidence') {
+        // AI 科技執法攝影柱 + 閃光燈 + 綠色環保巡邏車
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.28, 4.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.4 })
+        );
+        pole.position.set(-1.2, 2.1, -0.8);
+        pole.castShadow = true;
+        landmarkGroup.add(pole);
+
+        const camBox = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.9, 1.3),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+        );
+        camBox.position.set(-1.2, 4.2, -0.6);
+        camBox.rotation.y = 0.4;
+        camBox.castShadow = true;
+        landmarkGroup.add(camBox);
+
+        const lens = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.35, 12),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        lens.rotation.x = Math.PI / 2;
+        lens.position.set(-0.95, 4.2, 0.05);
+        landmarkGroup.add(lens);
+
+        const flash = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2 })
+        );
+        flash.position.set(-0.95, 4.2, 0.25);
+        landmarkGroup.add(flash);
+        animatedProps.flashLight = flash;
+
+        // 環保電動巡邏小車
+        const car = new THREE.Group();
+        car.position.set(1.3, 0.45, 1.0);
+        car.rotation.y = -0.5;
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.75, 1.1),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        body.castShadow = true;
+        car.add(body);
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(1.84, 0.26, 1.14),
+          new THREE.MeshStandardMaterial({ color: 0x10b981 })
+        );
+        car.add(stripe);
+        const cabin = new THREE.Mesh(
+          new THREE.BoxGeometry(1.0, 0.55, 0.95),
+          new THREE.MeshStandardMaterial({ color: 0xe0f2fe })
+        );
+        cabin.position.set(-0.1, 0.6, 0);
+        car.add(cabin);
+        landmarkGroup.add(car);
+      } else if (id === 'defense') {
+        // 7日倒數黃金鐘樓 + 陳述信箱
+        const tower = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.15, 1.45, 3.8, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5, flatShading: true })
+        );
+        tower.position.set(0, 1.9, -0.5);
+        tower.castShadow = true;
+        landmarkGroup.add(tower);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(1.65, 1.6, 12),
+          new THREE.MeshStandardMaterial({ color: 0xd97706, flatShading: true })
+        );
+        roof.position.set(0, 4.5, -0.5);
+        roof.castShadow = true;
+        landmarkGroup.add(roof);
+
+        const dial = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 0.85, 0.2, 16),
+          new THREE.MeshStandardMaterial({ color: 0xffffff })
+        );
+        dial.rotation.x = Math.PI / 2;
+        dial.position.set(0, 2.7, 0.72);
+        landmarkGroup.add(dial);
+
+        const hand = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.65, 0.1),
+          new THREE.MeshStandardMaterial({ color: 0xb45309 })
+        );
+        hand.position.set(0, 2.85, 0.85);
+        landmarkGroup.add(hand);
+        animatedProps.clockHands = hand;
+
+        // 意見投遞大信箱
+        const mailbox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.9, 1.3, 0.8),
+          new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 })
+        );
+        mailbox.position.set(1.8, 0.65, 1.2);
+        mailbox.castShadow = true;
+        landmarkGroup.add(mailbox);
+      } else if (id === 'decision') {
+        // 中央樞紐：官方裁處書石碑 + 環保局大紅印信
+        const pedestal = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.0, 2.3, 0.6, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+        );
+        pedestal.position.set(0, 0.3, 0);
+        pedestal.receiveShadow = true;
+        landmarkGroup.add(pedestal);
+
+        const tablet = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 3.1, 0.45),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        tablet.position.set(-0.5, 2.0, -0.4);
+        tablet.rotation.y = 0.2;
+        tablet.castShadow = true;
+        landmarkGroup.add(tablet);
+
+        const headerBar = new THREE.Mesh(
+          new THREE.BoxGeometry(2.24, 0.55, 0.48),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+        );
+        headerBar.position.set(-0.5, 3.1, -0.4);
+        headerBar.rotation.y = 0.2;
+        landmarkGroup.add(headerBar);
+
+        // 大紅印章模型
+        const stampGroup = new THREE.Group();
+        stampGroup.position.set(1.3, 0.6, 0.8);
+        const stampBase = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 0.55, 1.2),
+          new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.3 })
+        );
+        stampBase.position.y = 0.28;
+        stampBase.castShadow = true;
+        stampGroup.add(stampBase);
+
+        const stampHandle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.42, 1.25, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.3, roughness: 0.3 })
+        );
+        stampHandle.position.y = 1.1;
+        stampHandle.castShadow = true;
+        stampGroup.add(stampHandle);
+
+        landmarkGroup.add(stampGroup);
+        animatedProps.stampMesh = stampGroup;
+      } else if (id === 'appeal') {
+        // 30日訴願審議委員會大樓 + 30日時效拱牌
+        const hall = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 2.4, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0xeff6ff, roughness: 0.4, flatShading: true })
+        );
+        hall.position.set(0, 1.2, -0.4);
+        hall.castShadow = true;
+        landmarkGroup.add(hall);
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(1.25, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.MeshStandardMaterial({ color: 0x2563eb, flatShading: true })
+        );
+        dome.position.set(0, 2.4, -0.4);
+        dome.castShadow = true;
+        landmarkGroup.add(dome);
+
+        const board = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 1.2, 0.25),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7 })
+        );
+        board.position.set(1.6, 1.1, 1.3);
+        board.rotation.y = -0.35;
+        board.castShadow = true;
+        landmarkGroup.add(board);
+      } else if (id === 'litigation') {
+        // 行政法院古典四立柱神殿 + 金色正義天平
+        const floor = new THREE.Mesh(
+          new THREE.BoxGeometry(3.6, 0.4, 2.8),
+          new THREE.MeshStandardMaterial({ color: 0xfce7f3 })
+        );
+        floor.position.set(0, 0.2, -0.4);
+        landmarkGroup.add(floor);
+
+        const colOffsets = [-1.3, -0.45, 0.45, 1.3];
+        colOffsets.forEach((cx) => {
+          const col = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.22, 2.3, 10),
+            new THREE.MeshStandardMaterial({ color: 0xffffff })
+          );
+          col.position.set(cx, 1.5, 0.5);
+          col.castShadow = true;
+          landmarkGroup.add(col);
+        });
+
+        const pediment = new THREE.Mesh(
+          new THREE.ConeGeometry(2.5, 1.2, 4),
+          new THREE.MeshStandardMaterial({ color: 0xbe185d, flatShading: true })
+        );
+        pediment.position.set(0, 3.2, -0.2);
+        pediment.rotation.y = Math.PI / 4;
+        pediment.castShadow = true;
+        landmarkGroup.add(pediment);
+
+        // 金色正義天平
+        const scaleStand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.2, 1.8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.2 })
+        );
+        scaleStand.position.set(1.7, 0.9, 1.4);
+        landmarkGroup.add(scaleStand);
+
+        const scaleBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 0.1, 0.1),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.2 })
+        );
+        scaleBeam.position.set(1.7, 1.75, 1.4);
+        landmarkGroup.add(scaleBeam);
+        animatedProps.scalesBeam = scaleBeam;
+      } else if (id === 'revocation') {
+        // 撤銷平反港灣：凱旋勝利之門 + 旋轉燈塔
+        const pillarL = new THREE.Mesh(
+          new THREE.BoxGeometry(0.7, 2.8, 0.7),
+          new THREE.MeshStandardMaterial({ color: 0xffffff })
+        );
+        pillarL.position.set(-1.2, 1.4, -0.3);
+        pillarL.castShadow = true;
+        landmarkGroup.add(pillarL);
+
+        const pillarR = pillarL.clone();
+        pillarR.position.set(1.2, 1.4, -0.3);
+        landmarkGroup.add(pillarR);
+
+        const archTop = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 0.7, 0.9),
+          new THREE.MeshStandardMaterial({ color: 0x10b981 })
+        );
+        archTop.position.set(0, 3.0, -0.3);
+        archTop.castShadow = true;
+        landmarkGroup.add(archTop);
+
+        // 燈塔與掃光束
+        const lhBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.75, 3.6, 12),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+        );
+        lhBody.position.set(1.9, 1.8, 1.1);
+        lhBody.castShadow = true;
+        landmarkGroup.add(lhBody);
+
+        const lhLantern = new THREE.Mesh(
+          new THREE.SphereGeometry(0.48, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        lhLantern.position.set(1.9, 3.8, 1.1);
+        landmarkGroup.add(lhLantern);
+
+        const beamGeo = new THREE.ConeGeometry(1.8, 6.5, 16, 1, true);
+        beamGeo.translate(0, -3.25, 0);
+        beamGeo.rotateX(Math.PI / 2);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.25,
+          side: THREE.DoubleSide
+        });
+        const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+        beamMesh.position.set(1.9, 3.8, 1.1);
+        landmarkGroup.add(beamMesh);
+        animatedProps.lighthouseBeam = beamMesh;
+      } else if (id === 'payment') {
+        // 繳款結案島：超商便利繳費亭 + 空中旋轉金幣
+        const store = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 2.0, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        store.position.set(-0.5, 1.0, -0.4);
+        store.castShadow = true;
+        landmarkGroup.add(store);
+
+        const signGreen = new THREE.Mesh(
+          new THREE.BoxGeometry(2.9, 0.38, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0x16a34a })
+        );
+        signGreen.position.set(-0.5, 1.85, -0.4);
+        landmarkGroup.add(signGreen);
+
+        const signOrange = new THREE.Mesh(
+          new THREE.BoxGeometry(2.9, 0.22, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0xf97316 })
+        );
+        signOrange.position.set(-0.5, 1.55, -0.4);
+        landmarkGroup.add(signOrange);
+
+        // 旋轉金幣群
+        for (let c = 0; c < 3; c++) {
+          const coin = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.55, 0.55, 0.16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.2 })
+          );
+          coin.rotation.x = Math.PI / 2;
+          coin.position.set(1.4 + c * 0.45, 1.8 + c * 0.55, 0.8 - c * 0.3);
+          coin.castShadow = true;
+          landmarkGroup.add(coin);
+          animatedProps.coins.push(coin);
+        }
+      }
+
+      // 將地標子物件也加入可點擊判定
+      landmarkGroup.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.islandId = id;
+          islandInteractables.push(child);
+        }
+      });
+
+      group.add(landmarkGroup);
+      worldGroup.add(group);
+      islandGroups[id] = group;
+    }
+
+    // 建立串聯七座島嶼的 3D 流程彩色拱橋與動態流光球
+    function createFlowingProcedureBridges() {
+      const routes = [
+        { from: 'evidence', to: 'defense', color: 0x10b981, height: 2.8 },
+        { from: 'defense', to: 'decision', color: 0xf59e0b, height: 2.6 },
+        { from: 'defense', to: 'revocation', color: 0x10b981, height: 3.4 },
+        { from: 'decision', to: 'payment', color: 0xf97316, height: 2.8 },
+        { from: 'decision', to: 'appeal', color: 0x2563eb, height: 2.8 },
+        { from: 'appeal', to: 'revocation', color: 0x10b981, height: 3.8 },
+        { from: 'appeal', to: 'litigation', color: 0xdb2777, height: 2.8 },
+        { from: 'litigation', to: 'revocation', color: 0x10b981, height: 4.5 },
+        { from: 'litigation', to: 'payment', color: 0xe11d48, height: 3.2 }
+      ];
+
+      routes.forEach((r, idx) => {
+        const p1 = ISLAND_DATA[r.from].position;
+        const p2 = ISLAND_DATA[r.to].position;
+        const start = new THREE.Vector3(p1.x, 1.0, p1.z);
+        const end = new THREE.Vector3(p2.x, 1.0, p2.z);
+        const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+        mid.y += r.height;
+
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.22, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: r.color,
+          roughness: 0.4,
+          transparent: true,
+          opacity: 0.85
+        });
+        const bridgeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+        worldGroup.add(bridgeMesh);
+
+        // 沿航道移動的發光能量球
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        worldGroup.add(orb);
+        animatedProps.travelingOrbs.push({
+          mesh: orb,
+          curve: curve,
+          offset: (idx * 0.17) % 1,
+          speed: 0.18 + (idx % 3) * 0.04
+        });
+      });
+    }
+
+    // 建立明亮晴空下的低多邊形白雲
+    function createLowPolyClouds() {
+      const cloudCoords = [
+        { x: -35, y: 17, z: -26, s: 1.2 },
+        { x: 10, y: 19, z: -34, s: 1.4 },
+        { x: 38, y: 16, z: -18, s: 1.1 },
+        { x: -28, y: 18, z: 26, s: 1.15 },
+        { x: 26, y: 18, z: 30, s: 1.25 }
+      ];
+
+      cloudCoords.forEach((c, idx) => {
+        const cloud = new THREE.Group();
+        cloud.position.set(c.x, c.y, c.z);
+        cloud.scale.setScalar(c.s);
+
+        const puffs = [
+          { x: 0, y: 0, z: 0, r: 1.6 },
+          { x: 1.4, y: -0.2, z: 0.2, r: 1.25 },
+          { x: -1.4, y: -0.25, z: -0.1, r: 1.2 },
+          { x: 0.5, y: 0.45, z: -0.3, r: 1.15 }
+        ];
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.9,
+          flatShading: true
+        });
+        puffs.forEach((p) => {
+          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(p.r, 1), mat);
+          m.position.set(p.x, p.y, p.z);
+          m.userData = { propType: 'cloud', phrase: '☁️ 晴空萬里，守護環境！' };
+          propInteractables.push(m);
+          cloud.add(m);
+        });
+
+        worldGroup.add(cloud);
+        animatedProps.clouds.push({
+          group: cloud,
+          baseX: c.x,
+          speed: 0.35 + idx * 0.08,
+          phase: idx * 1.3
+        });
+      });
+    }
+
+    // 建立盤旋的海鳥
+    function createSeagulls() {
+      for (let i = 0; i < 6; i++) {
+        const gull = new THREE.Group();
+        const wingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.25), wingMat);
+        wingL.position.x = -0.4;
+        wingL.rotation.z = 0.25;
+        const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.25), wingMat);
+        wingR.position.x = 0.4;
+        wingR.rotation.z = -0.25;
+        gull.add(wingL, wingR);
+
+        worldGroup.add(gull);
+        animatedProps.seagulls.push({
+          group: gull,
+          wingL,
+          wingR,
+          radius: 14 + i * 4.5,
+          height: 9 + (i % 3) * 2.2,
+          speed: 0.28 + i * 0.04,
+          angle: i * 1.1
+        });
+      }
+    }
+
+    // 建立海面巡邏小艇與浮標
+    function createSeaBoatsAndBuoys() {
+      const boatConfigs = [
+        { radius: 22, speed: 0.16, angle: 0.4, color: 0x0284c7, label: '🚤 環保水域巡查艇' },
+        { radius: 34, speed: -0.12, angle: 2.5, color: 0x10b981, label: '⛵ 潔淨海洋宣導船' }
+      ];
+
+      boatConfigs.forEach((cfg) => {
+        const boat = new THREE.Group();
+        const hull = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.55, 2.6),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        hull.position.y = 0.2;
+        hull.castShadow = true;
+        hull.userData = { propType: 'boat', phrase: cfg.label };
+        propInteractables.push(hull);
+        boat.add(hull);
+
+        const cabin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.55, 1.1),
+          new THREE.MeshStandardMaterial({ color: cfg.color })
+        );
+        cabin.position.set(0, 0.65, -0.2);
+        cabin.userData = { propType: 'boat', phrase: cfg.label };
+        propInteractables.push(cabin);
+        boat.add(cabin);
+
+        worldGroup.add(boat);
+        animatedProps.boats.push({
+          group: boat,
+          radius: cfg.radius,
+          speed: cfg.speed,
+          angle: cfg.angle
+        });
+      });
+    }
+
+    // 建立明亮熱帶蔚藍海洋與跟隨手指的水波光圈
+    function createOcean() {
+      const geo = new THREE.PlaneGeometry(260, 260, 48, 48);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.28,
+        metalness: 0.1,
+        flatShading: true
+      });
+      oceanMesh = new THREE.Mesh(geo, mat);
+      oceanMesh.receiveShadow = true;
+      worldGroup.add(oceanMesh);
+
+      // 跟隨手指滑動的海面發光水波環
+      const ringGeo = new THREE.RingGeometry(0.65, 1.05, 28);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide
+      });
+      pointerRippleMesh = new THREE.Mesh(ringGeo, ringMat);
+      pointerRippleMesh.position.y = 0.12;
+      pointerRippleMesh.visible = false;
+      worldGroup.add(pointerRippleMesh);
+    }
+
+    // 產生海面擴散水波紋
+    function spawnOceanRipple(x, z, colorHex = 0xffffff) {
+      const ringGeo = new THREE.RingGeometry(0.5, 0.9, 28);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(ringGeo, ringMat);
+      mesh.position.set(x, 0.15, z);
+      worldGroup.add(mesh);
+
+      animatedProps.waterRipples.push({
+        mesh,
+        scale: 1,
+        opacity: 0.85
+      });
+    }
+
+    // 在螢幕座標處產生可愛的漂浮氣泡文字
+    function spawnPokeBubble(screenX, screenY, text, bgColor = '#0f172a') {
+      const container = document.getElementById('poke-effects-container');
+      if (!container) return;
+      const bubble = document.createElement('div');
+      bubble.className = 'poke-bubble px-3 py-1.5 rounded-full text-white text-xs font-black shadow-lg border border-white/40';
+      bubble.style.left = `${screenX}px`;
+      bubble.style.top = `${screenY}px`;
+      bubble.style.backgroundColor = bgColor;
+      bubble.innerText = text;
+      container.appendChild(bubble);
+
+      setTimeout(() => {
+        bubble.remove();
+      }, 1350);
+    }
+
+    // 輕戳島嶼時的 Q 彈機關、音效、氣泡與展開攻略抽屜
+    function triggerIslandPoke(id, screenX = null, screenY = null, openFullDrawer = true) {
+      const data = ISLAND_DATA[id];
+      const group = islandGroups[id];
+      if (!data || !group) return;
+
+      // 1. Q 彈果凍跳躍動畫
+      new TWEEN.Tween(group.scale)
+        .to({ x: 1.14, y: 0.84, z: 1.14 }, 110)
+        .easing(TWEEN.Easing.Quadratic.Out)
+        .onComplete(() => {
+          new TWEEN.Tween(group.scale)
+            .to({ x: 0.95, y: 1.1, z: 0.95 }, 130)
+            .easing(TWEEN.Easing.Quadratic.Out)
+            .onComplete(() => {
+              new TWEEN.Tween(group.scale)
+                .to({ x: 1, y: 1, z: 1 }, 240)
+                .easing(TWEEN.Easing.Elastic.Out)
+                .start();
+            })
+            .start();
+        })
+        .start();
+
+      // 2. 專屬地標互動彩蛋
+      if (id === 'decision' && animatedProps.stampMesh) {
+        new TWEEN.Tween(animatedProps.stampMesh.position)
+          .to({ y: 2.2 }, 140)
+          .onComplete(() => {
+            new TWEEN.Tween(animatedProps.stampMesh.position)
+              .to({ y: 0.6 }, 180)
+              .easing(TWEEN.Easing.Bounce.Out)
+              .start();
+          })
+          .start();
+      } else if (id === 'evidence' && animatedProps.flashLight) {
+        animatedProps.flashLight.scale.setScalar(3.2);
+        animatedProps.flashLight.material.opacity = 1;
+        setTimeout(() => {
+          if (animatedProps.flashLight) {
+            animatedProps.flashLight.scale.setScalar(1);
+            animatedProps.flashLight.material.opacity = 0.2;
+          }
+        }, 220);
+      } else if (id === 'payment' && animatedProps.coins.length) {
+        animatedProps.coins.forEach((coin, i) => {
+          new TWEEN.Tween(coin.position)
+            .to({ y: coin.position.y + 1.4 }, 180 + i * 40)
+            .yoyo(true)
+            .repeat(1)
+            .start();
+        });
+      }
+
+      // 3. 海面擴散波紋、音效與震動
+      spawnOceanRipple(data.position.x, data.position.z, 0xffffff);
+      playPokePopSound(380 + ISLAND_ORDER.indexOf(id) * 55);
+      if (navigator.vibrate) {
+        try { navigator.vibrate(18); } catch (_) {}
+      }
+
+      // 4. 漂浮氣泡提示
+      const phrase = data.pokePhrases[Math.floor(Math.random() * data.pokePhrases.length)];
+      if (screenX !== null && screenY !== null) {
+        spawnPokeBubble(screenX, screenY - 20, phrase, data.color);
+      } else {
+        const pos = new THREE.Vector3(data.position.x, 5.5, data.position.z);
+        pos.project(camera);
+        const sx = (pos.x * 0.5 + 0.5) * window.innerWidth;
+        const sy = (-pos.y * 0.5 + 0.5) * window.innerHeight;
+        spawnPokeBubble(sx, sy, phrase, data.color);
+      }
+
+      // 5. 更新精簡速覽卡並展開右側法規攻略抽屜
+      showPokeMiniCard(id);
+      if (openFullDrawer) {
+        openDrawer(id);
+      }
+    }
+
+    // 相機飛向指定島嶼並開啟抽屜
+    function focusIsland(id) {
+      const data = ISLAND_DATA[id];
+      if (!data) return;
+
+      new TWEEN.Tween(camera.position)
+        .to(data.cameraPos, 750)
+        .easing(TWEEN.Easing.Cubic.Out)
+        .start();
+
+      new TWEEN.Tween(controls.target)
+        .to(data.cameraTarget, 750)
+        .easing(TWEEN.Easing.Cubic.Out)
+        .start();
+
+      triggerIslandPoke(id, null, null, true);
+    }
+
+    // 重置鳥瞰全島視角
+    function resetCameraView() {
+      closeDrawer();
+      hidePokeMiniCard();
+      new TWEEN.Tween(camera.position)
+        .to({ x: 0, y: 46, z: 54 }, 850)
+        .easing(TWEEN.Easing.Cubic.Out)
+        .start();
+
+      new TWEEN.Tween(controls.target)
+        .to({ x: 0, y: 0, z: 0 }, 850)
+        .easing(TWEEN.Easing.Cubic.Out)
+        .start();
+    }
+
+    // 建立 3D 浮空島嶼懸浮標籤
+    function buildFloatingBadges() {
+      const container = document.getElementById('floating-badges-container');
+      container.innerHTML = '';
+
+      ISLAND_ORDER.forEach((id) => {
+        const data = ISLAND_DATA[id];
+        const badge = document.createElement('div');
+        badge.id = `badge-${id}`;
+        badge.className = 'island-badge';
+        badge.onclick = (e) => {
+          e.stopPropagation();
+          focusIsland(id);
+        };
+
+        const isDecision = id === 'decision';
+        badge.innerHTML = `
+          <div class="flex flex-col items-center">
+            <div class="px-3 py-1.5 rounded-full bg-slate-900/95 text-white shadow-xl border-2 flex items-center space-x-1.5 whitespace-nowrap" style="border-color: ${data.color}">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isDecision ? 'animate-ping' : ''}" style="background-color: ${data.color}"></span>
+              <span class="text-xs font-black tracking-wide">${data.shortName}</span>
+            </div>
+            <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px]" style="border-top-color: ${data.color}"></div>
+          </div>
+        `;
+        container.appendChild(badge);
+      });
+    }
+
+    // 每幀更新 3D 浮空標籤的 2D 螢幕位置
+    function updateFloatingBadges() {
+      if (!camera) return;
+      const widthHalf = window.innerWidth / 2;
+      const heightHalf = window.innerHeight / 2;
+
+      ISLAND_ORDER.forEach((id) => {
+        const data = ISLAND_DATA[id];
+        const badge = document.getElementById(`badge-${id}`);
+        if (!badge) return;
+
+        const worldPos = new THREE.Vector3(data.position.x, 5.6, data.position.z);
+        worldPos.project(camera);
+
+        if (worldPos.z > 1) {
+          badge.style.display = 'none';
+        } else {
+          badge.style.display = 'block';
+          const x = worldPos.x * widthHalf + widthHalf;
+          const y = -(worldPos.y * heightHalf) + heightHalf;
+          badge.style.left = `${x}px`;
+          badge.style.top = `${y}px`;
+        }
+      });
+    }
+
+    // 設定觸控與滑鼠互動（跟隨手指海面水波、視差傾角、輕戳判別）
+    function setupPointerInteractions(domElement) {
+      domElement.addEventListener('pointermove', (e) => {
+        const nx = (e.clientX / window.innerWidth) * 2 - 1;
+        const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+        pointerNDC.set(nx, ny);
+
+        // 跟隨手指微幅視差傾角
+        targetParallaxZ = -nx * 0.035;
+        targetParallaxX = -ny * 0.025;
+
+        // 投射到海面顯示跟隨手指的水波光圈
+        raycaster.setFromCamera(pointerNDC, camera);
+        if (raycaster.ray.intersectPlane(oceanPlane, oceanHitPoint)) {
+          if (Math.abs(oceanHitPoint.x) < 75 && Math.abs(oceanHitPoint.z) < 75) {
+            pointerRippleMesh.visible = true;
+            pointerRippleMesh.position.x = oceanHitPoint.x;
+            pointerRippleMesh.position.z = oceanHitPoint.z;
+          } else {
+            pointerRippleMesh.visible = false;
+          }
+        }
+      });
+
+      domElement.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        pointerDownTime = performance.now();
+      });
+
+      domElement.addEventListener('pointerup', (e) => {
+        const dx = e.clientX - pointerDownPos.x;
+        const dy = e.clientY - pointerDownPos.y;
+        const dist = Math.hypot(dx, dy);
+        const dt = performance.now() - pointerDownTime;
+
+        // 判定為「輕戳點擊」（非長距離拖曳旋轉）
+        if (dist < 12 && dt < 450) {
+          const nx = (e.clientX / window.innerWidth) * 2 - 1;
+          const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+          pointerNDC.set(nx, ny);
+          raycaster.setFromCamera(pointerNDC, camera);
+
+          // 1. 優先檢測是否戳中七大島嶼
+          const islandHits = raycaster.intersectObjects(islandInteractables, false);
+          if (islandHits.length > 0) {
+            const hitIslandId = islandHits[0].object.userData.islandId;
+            if (hitIslandId) {
+              triggerIslandPoke(hitIslandId, e.clientX, e.clientY, true);
+              return;
+            }
+          }
+
+          // 2. 檢測是否戳中白雲或巡邏小船
+          const propHits = raycaster.intersectObjects(propInteractables, false);
+          if (propHits.length > 0) {
+            const propObj = propHits[0].object;
+            const targetGroup = propObj.parent;
+            if (targetGroup) {
+              new TWEEN.Tween(targetGroup.scale)
+                .to({ x: 1.25, y: 0.78, z: 1.25 }, 120)
+                .yoyo(true)
+                .repeat(1)
+                .start();
+            }
+            playPokePopSound(660);
+            spawnPokeBubble(e.clientX, e.clientY - 16, propObj.userData.phrase || '✨ 環保愛地球！', '#0284c7');
+            return;
+          }
+
+          // 3. 戳中海面則產生擴散水波紋
+          if (raycaster.ray.intersectPlane(oceanPlane, oceanHitPoint)) {
+            if (Math.abs(oceanHitPoint.x) < 75 && Math.abs(oceanHitPoint.z) < 75) {
+              spawnOceanRipple(oceanHitPoint.x, oceanHitPoint.z, 0xffffff);
+              playPokePopSound(300);
+            }
+          }
+        }
+      });
+    }
+
+    // 初始化 Three.js 3D 場景
+    function init3D() {
+      const container = document.getElementById('canvas-container');
+      if (!container || typeof THREE === 'undefined') return;
+
+      clock = new THREE.Clock();
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0xd8f1fc, 0.0065);
+
+      camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 400);
+      camera.position.set(0, 46, 54);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2.25;
+      controls.minDistance = 16;
+      controls.maxDistance = 95;
+
+      // 明亮陽光晴空照明
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0xbbf7d0, 0.95);
+      hemiLight.position.set(0, 50, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sunLight.position.set(32, 55, 28);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = 160;
+      const d = 52;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      // 建立海洋、七座柔和島嶼、航道拱橋與海空生態物件
+      createOcean();
+      ISLAND_ORDER.forEach((id) => buildIsland(id, ISLAND_DATA[id]));
+      createFlowingProcedureBridges();
+      createLowPolyClouds();
+      createSeagulls();
+      createSeaBoatsAndBuoys();
+      buildFloatingBadges();
+      setupPointerInteractions(renderer.domElement);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+    }
+
+    // 主渲染循環
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      if (typeof TWEEN !== 'undefined') TWEEN.update();
+      if (controls) controls.update();
+
+      // 柔和手指視差傾斜
+      if (worldGroup) {
+        worldGroup.rotation.x += (targetParallaxX - worldGroup.rotation.x) * 0.06;
+        worldGroup.rotation.z += (targetParallaxZ - worldGroup.rotation.z) * 0.06;
+      }
+
+      // 海面微幅波浪律動
+      if (oceanMesh) {
+        oceanMesh.position.y = Math.sin(elapsed * 1.4) * 0.08;
+      }
+
+      // 跟隨手指水波光圈呼吸效果
+      if (pointerRippleMesh && pointerRippleMesh.visible) {
+        const s = 1 + Math.sin(elapsed * 6) * 0.15;
+        pointerRippleMesh.scale.set(s, s, 1);
+      }
+
+      // 擴散水波紋更新
+      for (let i = animatedProps.waterRipples.length - 1; i >= 0; i--) {
+        const r = animatedProps.waterRipples[i];
+        r.scale += 0.12;
+        r.opacity -= 0.025;
+        r.mesh.scale.set(r.scale, r.scale, 1);
+        r.mesh.material.opacity = Math.max(0, r.opacity);
+        if (r.opacity <= 0) {
+          worldGroup.remove(r.mesh);
+          r.mesh.geometry.dispose();
+          r.mesh.material.dispose();
+          animatedProps.waterRipples.splice(i, 1);
+        }
+      }
+
+      // 地標持續動畫（鐘樓指針、天平擺動、燈塔旋轉、金幣自轉、航道能量球）
+      if (animatedProps.clockHands) {
+        animatedProps.clockHands.rotation.z = -elapsed * 1.5;
+      }
+      if (animatedProps.scalesBeam) {
+        animatedProps.scalesBeam.rotation.z = Math.sin(elapsed * 2.2) * 0.16;
+      }
+      if (animatedProps.lighthouseBeam) {
+        animatedProps.lighthouseBeam.rotation.y = elapsed * 1.2;
+      }
+      animatedProps.coins.forEach((coin, idx) => {
+        coin.rotation.z = elapsed * 2.5 + idx;
+      });
+
+      animatedProps.travelingOrbs.forEach((item) => {
+        const t = (elapsed * item.speed + item.offset) % 1;
+        const pos = item.curve.getPointAt(t);
+        item.mesh.position.copy(pos);
+      });
+
+      animatedProps.clouds.forEach((c) => {
+        c.group.position.x = c.baseX + Math.sin(elapsed * c.speed + c.phase) * 2.8;
+      });
+
+      animatedProps.seagulls.forEach((g) => {
+        g.angle += 0.008 * g.speed * 3;
+        g.group.position.set(
+          Math.cos(g.angle) * g.radius,
+          g.height + Math.sin(elapsed * 2 + g.angle) * 0.5,
+          Math.sin(g.angle) * g.radius
+        );
+        g.group.rotation.y = -g.angle;
+        const flap = Math.sin(elapsed * 9 + g.angle) * 0.45;
+        g.wingL.rotation.z = 0.25 + flap;
+        g.wingR.rotation.z = -0.25 - flap;
+      });
+
+      animatedProps.boats.forEach((b) => {
+        b.angle += 0.0035 * (b.speed > 0 ? 1 : -1);
+        b.group.position.set(
+          Math.cos(b.angle) * b.radius,
+          Math.sin(elapsed * 2.5 + b.angle) * 0.08,
+          Math.sin(b.angle) * b.radius
+        );
+        b.group.rotation.y = -b.angle + (b.speed > 0 ? 0 : Math.PI);
+      });
+
+      updateFloatingBadges();
+      renderer.render(scene, camera);
+    }
+
+    // 頁面載入完成後啟動圖示與 3D 世界
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (window.lucide) lucide.createIcons();
+        runCalculator();
+        init3D();
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
